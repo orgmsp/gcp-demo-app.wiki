@@ -21,7 +21,7 @@ gcp-demo-app/
 
 ---
 
-## 🔧 Step 1: `startup.sh` (Same as before)
+## 🔧 Step 1: `startup.sh`
 Place this in your repo root:
 ```bash
 #!/bin/bash
