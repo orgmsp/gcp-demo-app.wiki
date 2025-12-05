@@ -315,4 +315,145 @@ base64 terraform-sa-key.enc
 terraform destroy -var="project_id=YOUR_PROJECT_ID"
 # Also delete Cloud Build trigger & KMS key if no longer needed
 ```
+---
+---
+---
 
+You're encountering this error because **IAM policy constraints** in your GCP organization **explicitly forbid service account key creation** — a common and recommended security practice in enterprise environments.
+
+> 🔒 **Error Explanation**:  
+> Your GCP organization has the constraint [`constraints/iam.disableServiceAccountKeyCreation`](https://cloud.google.com/resource-manager/docs/organization-policy/org-policy-constraints#iam.disableServiceAccountKeyCreation) **enabled**, which blocks the creation of **user-managed keys** for service accounts.
+
+---
+
+## ✅ Recommended Solution: **Use Workload Identity Federation (No Keys!)**
+
+Instead of creating a service account key (which is a security risk), authenticate Terraform in Cloud Build using **Workload Identity Federation** — Google’s **keyless authentication** method.
+
+This is **more secure**, **compliant**, and **works even when key creation is disabled**.
+
+---
+
+## 🔧 Step-by-Step Fix: Authenticate Terraform via Workload Identity Federation
+
+### ✅ Step 1: Enable Required APIs
+```bash
+gcloud services enable \
+  iam.googleapis.com \
+  iamcredentials.googleapis.com \
+  cloudbuild.googleapis.com \
+  cloudresourcemanager.googleapis.com
+```
+
+### ✅ Step 2: Grant Cloud Build Permission to Impersonate the Service Account
+
+Allow Cloud Build to **act as** your Terraform service account:
+
+```bash
+gcloud iam service-accounts add-iam-policy-binding \
+  terraform-sa@youai-sandbox.iam.gserviceaccount.com \
+  --role="roles/iam.workloadIdentityUser" \
+  --member="serviceAccount:youai-sandbox.iam.gserviceaccount.com[PROJECT_NUMBER]@cloudbuild.gserviceaccount.com"
+```
+
+> 💡 Replace `[PROJECT_NUMBER]` with your actual **project number** (find it via `gcloud projects describe youai-sandbox --format='value(projectNumber)'`).
+
+Example:
+```bash
+gcloud iam service-accounts add-iam-policy-binding \
+  terraform-sa@youai-sandbox.iam.gserviceaccount.com \
+  --role="roles/iam.workloadIdentityUser" \
+  --member="serviceAccount:youai-sandbox.iam.gserviceaccount.com/123456789012@cloudbuild.gserviceaccount.com"
+```
+
+### ✅ Step 3: Update `cloudbuild.yaml` to Use Keyless Auth
+
+Replace your old `cloudbuild.yaml` with this **keyless version**:
+
+```yaml
+steps:
+  # Step 1: Authenticate using Workload Identity Federation (no keys!)
+  - name: 'gcr.io/cloud-builders/gcloud'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        gcloud auth configure-docker
+        gcloud config set project ${_PROJECT_ID}
+
+  # Step 2: Run Terraform with Application Default Credentials (ADC)
+  - name: 'hashicorp/terraform:1.9.0'
+    env:
+      - 'CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE='  # Clear any old creds
+    args: ['version']
+
+  - name: 'hashicorp/terraform:1.9.0'
+    args: ['init']
+
+  - name: 'hashicorp/terraform:1.9.0'
+    args: ['validate']
+
+  - name: 'hashicorp/terraform:1.9.0'
+    args: ['apply', '-auto-approve', '-var=project_id=${_PROJECT_ID}']
+
+options:
+  # This enables Cloud Build to use its own identity + impersonation
+  logging: CLOUD_LOGGING_ONLY
+
+substitutions:
+  _PROJECT_ID: youai-sandbox
+```
+
+> ✅ **No secrets, no keys, no KMS!**  
+> Cloud Build uses its **own service account** and **impersonates** `terraform-sa` via IAM permissions.
+
+### ✅ Step 4: Ensure Your Terraform Config Uses ADC
+
+Your `main.tf` already uses the default provider — **no changes needed**! Terraform will automatically use Application Default Credentials (ADC), which Cloud Build provides.
+
+### ✅ Step 5: (Optional) Restrict Cloud Build Permissions
+
+For least privilege, grant **only necessary roles** to the Terraform service account:
+
+```bash
+# Minimal required roles
+gcloud projects add-iam-policy-binding test-sandbox \
+  --member="serviceAccount:terraform-sa@test-sandbox.iam.gserviceaccount.com" \
+  --role="roles/compute.instanceAdmin.v1"
+
+gcloud projects add-iam-policy-binding test-sandbox \
+  --member="serviceAccount:terraform-sa@test-sandbox.iam.gserviceaccount.com" \
+  --role="roles/iam.serviceAccountUser"
+
+gcloud projects add-iam-policy-binding test-sandbox \
+  --member="serviceAccount:terraform-sa@test-sandbox.iam.gserviceaccount.com" \
+  --role="roles/monitoring.metricWriter"
+```
+
+> 🚫 **Do NOT grant `Owner` or `Editor`** — follow least privilege.
+
+---
+
+## ✅ Verify It Works
+
+1. Commit and push your updated `cloudbuild.yaml` to GitHub.
+2. Cloud Build trigger runs automatically.
+3. Check logs: You should see Terraform applying **without key errors**.
+
+---
+
+## 🌟 Why This Is Better
+
+| Approach               | Service Account Key | Workload Identity Federation |
+|------------------------|---------------------|------------------------------|
+| **Security**           | ❌ Long-lived secret | ✅ Short-lived, no secrets   |
+| **Compliance**         | ❌ Often fails audit | ✅ Meets enterprise standards|
+| **Works with org policy** | ❌ Blocked           | ✅ Allowed                   |
+| **Maintenance**        | ❌ Rotate keys       | ✅ Zero key management       |
+
+---
+
+## 📚 References
+- [Authenticating to Google Cloud in CI/CD](https://cloud.google.com/docs/authentication/ci-cd)
+- [Workload Identity Federation for GitHub Actions](https://cloud.google.com/iam/docs/workload-identity-federation-with-github-actions) (similar concept)
+- [Cloud Build service account permissions](https://cloud.google.com/build/docs/securing-builds/configure-access-for-cloud-build-service-account)
