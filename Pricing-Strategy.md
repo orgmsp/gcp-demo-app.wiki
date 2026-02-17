@@ -68,7 +68,7 @@ Replace your current pricing with this professional structure:
 | **Security & Compliance** | Project-based | $20,000 |
 | **Managed Services** | Value-based (7% of cloud spend) | $3,500/month minimum |
 | **Cloud Migration** | Fixed scope | $40,000 |
-| **Application Testing** | Per-engagement | $12,000 |
+| **Application Testing** | Per-engagement | $15,000 |
 | **Strategic Consulting** | Hourly/retainer | $300/hour or $5,000/month |
 
 > 💡 **Pro Tip**: Never lead with hourly rates on your website. Use "Starting at $X" language and require a discovery call to scope properly. This filters tire-kickers and positions you as a premium provider.
