@@ -17,7 +17,6 @@ flowchart TD
     subgraph GCP_Edge ["🛡️ GCP Edge Security"]
         direction TB
         CA[Google Cloud Armor<br/>WAF & DDoS Protection]
-        GLB[Global HTTP(S) Load Balancer<br/>VIP: 34.x.x.x]
     end
 
     subgraph GKE_Cluster ["☸️ GKE Cluster (Regional)"]
