@@ -1,3 +1,4 @@
+### 3. **Escalation & Issue Response Flow**
 ```mermaid
 graph LR
     A[Issue Detected] --> B{Severity?}
@@ -8,3 +9,6 @@ graph LR
     F -->|Yes| G[Document workaround, proceed]
     F -->|No| H[Rollback + Post-Mortem scheduled]
     H --> I[Update stakeholders within 30 min]
+```
+
+> ⚠️ **Never** create emergency tickets mid-window without Raj/John + CAB alignment.
