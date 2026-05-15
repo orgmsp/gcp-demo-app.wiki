@@ -1,0 +1,8 @@
+- [ ] Change ticket approved & linked to implementation plan (I-Plan)
+- [ ] vLAN/network config validated by network team + peer review
+- [ ] Rollback plan documented and tested in non-prod
+- [ ] Stakeholder comms sent (start time, window, contacts, escalation path)
+- [ ] Event manager assigned + backup identified
+- [ ] Technical runbook reviewed in team huddle
+- [ ] Emergency freeze status confirmed with DC/Change Management
+- [ ] Escalation contacts verified (Igor, FTS TechOps, DC leads)
